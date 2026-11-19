@@ -1,0 +1,148 @@
+---
+title: "HW2 — ggplot2 geoms practice"
+author: "Umwe"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 7, fig.height = 4.5)
+```
+
+## Goal
+
+Practice from class2 (`class2_intake2`): **How work — use the following functions** with the singer height / `voice.part` data.
+
+```{r packages}
+# install.packages(c("ggplot2", "lattice"))
+library(ggplot2)
+library(lattice)   # provides singer dataset
+```
+
+## Data
+
+```{r data}
+data(singer)
+head(singer)
+summary(singer)
+```
+
+`singer` has singer heights (`height`) and choir voice part (`voice.part`).
+
+---
+
+### How work
+
+Use the following functions:
+
+```{r geom-list, eval=FALSE}
+geom_bar()
+geom_boxplot()
+geom_density()
+geom_histogram()
+geom_hline()
+geom_jitter()
+geom_line()
+#geom_point()
+geom_rug()
+#geom_smooth()
+geom_text()
+geom_violin()
+geom_vline()
+```
+
+## 1. `geom_boxplot()` — height by voice part
+
+```{r boxplot}
+ggplot(singer, aes(x = voice.part, y = height)) +
+  geom_boxplot(fill = "steelblue", alpha = 0.6) +
+  labs(title = "Singer height by voice part",
+       x = "voice.part", y = "height") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## 2. `geom_violin()` + `geom_jitter()`
+
+```{r violin-jitter}
+ggplot(singer, aes(x = voice.part, y = height, fill = voice.part)) +
+  geom_violin(alpha = 0.5, show.legend = FALSE) +
+  geom_jitter(width = 0.15, alpha = 0.4, size = 1.2, show.legend = FALSE) +
+  labs(title = "Violin + jitter of height by voice part",
+       x = "voice.part", y = "height") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## 3. `geom_bar()` — count of singers per voice part
+
+```{r bar}
+ggplot(singer, aes(x = voice.part)) +
+  geom_bar(fill = "darkorange") +
+  labs(title = "Number of singers per voice part",
+       x = "voice.part", y = "count") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## 4. `geom_histogram()` + `geom_vline()` + `geom_rug()`
+
+```{r hist}
+mean_h <- mean(singer$height)
+ggplot(singer, aes(x = height)) +
+  geom_histogram(bins = 15, fill = "seagreen", color = "white") +
+  geom_vline(xintercept = mean_h, color = "red", linewidth = 1) +
+  geom_rug(alpha = 0.4) +
+  labs(title = "Histogram of singer heights",
+       subtitle = paste("Red line = mean height =", round(mean_h, 1)),
+       x = "height", y = "count")
+```
+
+## 5. `geom_density()` + `geom_hline()`
+
+```{r density}
+ggplot(singer, aes(x = height, fill = voice.part)) +
+  geom_density(alpha = 0.25) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", color = "gray40") +
+  labs(title = "Density of height by voice part",
+       x = "height", y = "density")
+```
+
+## 6. `geom_line()` — mean height ordered by voice part
+
+```{r line}
+mean_by_part <- aggregate(height ~ voice.part, data = singer, FUN = mean)
+mean_by_part$voice.part <- factor(mean_by_part$voice.part,
+                                  levels = levels(singer$voice.part))
+
+ggplot(mean_by_part, aes(x = voice.part, y = height, group = 1)) +
+  geom_line(color = "purple", linewidth = 1) +
+  geom_point(size = 2) +
+  labs(title = "Mean height across voice parts",
+       x = "voice.part", y = "mean height") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## 7. `geom_text()` — label mean heights on a bar chart
+
+```{r text}
+counts <- as.data.frame(table(singer$voice.part))
+names(counts) <- c("voice.part", "n")
+means <- merge(mean_by_part, counts)
+
+ggplot(means, aes(x = voice.part, y = height)) +
+  geom_col(fill = "skyblue") +
+  geom_text(aes(label = round(height, 1)), vjust = -0.4, size = 3) +
+  labs(title = "Mean height with text labels",
+       x = "voice.part", y = "mean height") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  ylim(0, max(means$height) * 1.1)
+```
+
+## Short notes
+
+| Function | What it does here |
+|----------|-------------------|
+| `geom_bar` / `geom_col` | Counts or plots summary heights |
+| `geom_boxplot` / `geom_violin` | Compare height distributions by voice part |
+| `geom_histogram` / `geom_density` | Shape of the height distribution |
+| `geom_jitter` / `geom_rug` | Show individual observations |
+| `geom_hline` / `geom_vline` | Reference lines (mean, threshold) |
+| `geom_line` / `geom_text` | Trends and labels |

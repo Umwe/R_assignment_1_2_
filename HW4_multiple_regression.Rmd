@@ -1,0 +1,130 @@
+---
+title: "HW4 — Multiple linear regression and interpretation"
+author: "Umwe"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 7, fig.height = 5)
+```
+
+## Homework (from Class4_intake2)
+
+**HW: Find a data set of which you can fit multiple linear regression and interpret your results**
+
+Also include **regression diagnostics**.
+
+```{r packages}
+# install.packages("car")   # optional, for vif()
+library(datasets)
+```
+
+## Chosen dataset: `mtcars`
+
+`mtcars` records fuel consumption and design of 32 automobiles.
+
+- **Response (Y):** `mpg` — miles per gallon  
+- **Predictors (X):** `wt` (weight), `hp` (horsepower), `disp` (displacement)
+
+```{r data}
+data(mtcars)
+head(mtcars)
+summary(mtcars[, c("mpg", "wt", "hp", "disp")])
+pairs(mtcars[, c("mpg", "wt", "hp", "disp")], main = "Scatterplot matrix")
+```
+
+## Fit multiple linear regression
+
+Model:
+
+\[
+\mathrm{mpg} = \beta_0 + \beta_1 \mathrm{wt} + \beta_2 \mathrm{hp} + \beta_3 \mathrm{disp} + \varepsilon
+\]
+
+```{r model}
+fit <- lm(mpg ~ wt + hp + disp, data = mtcars)
+summary(fit)
+```
+
+## Interpretation of results
+
+```{r interpret}
+s <- summary(fit)
+coefs <- coef(fit)
+r2 <- s$r.squared
+adj_r2 <- s$adj.r.squared
+fstat <- s$fstatistic
+f_p <- pf(fstat[1], fstat[2], fstat[3], lower.tail = FALSE)
+
+cat("Intercept:", round(coefs[1], 3),
+    "— predicted mpg when wt=hp=disp=0 (baseline; not always meaningful).\n")
+cat("wt:", round(coefs["wt"], 3),
+    "— holding hp and disp fixed, +1 unit weight changes mpg by this amount.\n")
+cat("hp:", round(coefs["hp"], 3),
+    "— holding wt and disp fixed, +1 horsepower changes mpg by this amount.\n")
+cat("disp:", round(coefs["disp"], 3),
+    "— holding wt and hp fixed, +1 displacement changes mpg by this amount.\n\n")
+cat("R-squared:", round(r2, 3),
+    "— proportion of mpg variance explained by the predictors.\n")
+cat("Adjusted R-squared:", round(adj_r2, 3), "\n")
+cat("Overall F p-value:", signif(f_p, 3),
+    "— tests whether the model is useful overall.\n")
+```
+
+### Coefficient significance (from `summary(fit)`)
+
+- Look at each predictor’s **p-value** (`Pr(>|t|)`).  
+- If p < 0.05, that predictor is statistically associated with `mpg` after adjusting for the others.  
+- In this model, **weight (`wt`)** and often **horsepower (`hp`)** tend to matter most; `disp` may be weaker because it overlaps with weight/hp (multicollinearity).
+
+### Practical reading
+
+Heavier cars and higher horsepower are generally linked with **lower** mpg (negative coefficients), which matches expectations.
+
+## Regression diagnostics
+
+```{r diagnostics}
+par(mfrow = c(2, 2))
+plot(fit)
+par(mfrow = c(1, 1))
+```
+
+### What the diagnostic plots check
+
+1. **Residuals vs Fitted** — should look random (no strong curve → linearity OK).  
+2. **Normal Q–Q** — residuals should follow the diagonal (approx. normality).  
+3. **Scale–Location** — spread of residuals should be fairly constant (homoscedasticity).  
+4. **Residuals vs Leverage** — flags influential points (Cook’s distance).
+
+```{r more-diag}
+# Residual summary
+resid_sum <- summary(residuals(fit))
+resid_sum
+
+# Influential observations
+cooks <- cooks.distance(fit)
+influential <- cooks[cooks > 4 / nrow(mtcars)]
+influential
+
+# Multicollinearity (VIF) if car is available
+if (requireNamespace("car", quietly = TRUE)) {
+  print(car::vif(fit))
+} else {
+  cat("Package 'car' not installed; skipping VIF. Install with install.packages('car').\n")
+  # Correlation among predictors as a simple check
+  print(cor(mtcars[, c("wt", "hp", "disp")]))
+}
+```
+
+## Optional: compare with a simpler model
+
+```{r compare}
+fit2 <- lm(mpg ~ wt + hp, data = mtcars)
+anova(fit2, fit)   # does adding disp improve the model?
+AIC(fit2, fit)
+```
+
+## Conclusion
+
+Using `mtcars`, a multiple linear regression of `mpg` on `wt`, `hp`, and `disp` shows that car weight (and often horsepower) help explain fuel efficiency. Diagnostic plots should be checked before trusting the interpretation; if residuals look curved or unequal, consider transforming predictors or adding terms.

@@ -1,0 +1,151 @@
+---
+title: "HW3 — Summary statistics functions and two-sample t-test"
+author: "Umwe"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## Exercises (from class3_intake2)
+
+1. Make functions that calculate summary statistics and apply them to a variable to show that they work.  
+2. Make a function to calculate a two-sample t-test, then apply it.
+
+```{r data}
+# Built-in datasets for demos
+data(iris)
+data(mtcars)
+head(iris)
+```
+
+---
+
+## Exercise 1 — Summary-statistics functions
+
+### 1a. One function that returns several summaries
+
+```{r summary-fn}
+summary_stats <- function(x, na.rm = TRUE) {
+  x <- as.numeric(x)
+  c(
+    n      = length(x[!is.na(x)]),
+    mean   = mean(x, na.rm = na.rm),
+    median = median(x, na.rm = na.rm),
+    sd     = sd(x, na.rm = na.rm),
+    var    = var(x, na.rm = na.rm),
+    min    = min(x, na.rm = na.rm),
+    max    = max(x, na.rm = na.rm),
+    q1     = as.numeric(quantile(x, 0.25, na.rm = na.rm)),
+    q3     = as.numeric(quantile(x, 0.75, na.rm = na.rm))
+  )
+}
+```
+
+Apply to one variable:
+
+```{r apply-summary}
+summary_stats(iris$Sepal.Length)
+summary_stats(iris$Petal.Width)
+summary_stats(mtcars$mpg)
+```
+
+### 1b. Separate small helper functions
+
+```{r helpers}
+my_mean   <- function(x) mean(x, na.rm = TRUE)
+my_sd     <- function(x) sd(x, na.rm = TRUE)
+my_range  <- function(x) diff(range(x, na.rm = TRUE))
+my_cv     <- function(x) {   # coefficient of variation
+  m <- mean(x, na.rm = TRUE)
+  if (m == 0) return(NA_real_)
+  sd(x, na.rm = TRUE) / m
+}
+```
+
+Show that they work:
+
+```{r helpers-demo}
+x <- iris$Petal.Length
+c(mean = my_mean(x), sd = my_sd(x), range = my_range(x), cv = my_cv(x))
+
+# Apply across species
+by(iris$Petal.Length, iris$Species, summary_stats)
+```
+
+---
+
+## Exercise 2 — Two-sample t-test function
+
+```{r ttest-fn}
+two_sample_t_test <- function(x, y,
+                              alternative = c("two.sided", "less", "greater"),
+                              var.equal = FALSE,
+                              conf.level = 0.95) {
+  alternative <- match.arg(alternative)
+  x <- as.numeric(x); y <- as.numeric(y)
+  x <- x[!is.na(x)]; y <- y[!is.na(y)]
+
+  out <- t.test(x, y,
+                alternative = alternative,
+                var.equal = var.equal,
+                conf.level = conf.level)
+
+  list(
+    mean_x     = mean(x),
+    mean_y     = mean(y),
+    n_x        = length(x),
+    n_y        = length(y),
+    t_statistic = unname(out$statistic),
+    df          = unname(out$parameter),
+    p_value     = out$p.value,
+    conf_int    = as.numeric(out$conf.int),
+    alternative = alternative,
+    method      = out$method
+  )
+}
+```
+
+### Apply it
+
+**Example A — setosa vs virginica petal length**
+
+```{r ttest-iris}
+setosa     <- iris$Petal.Length[iris$Species == "setosa"]
+virginica  <- iris$Petal.Length[iris$Species == "virginica"]
+
+res1 <- two_sample_t_test(setosa, virginica)
+res1
+```
+
+Interpretation: the p-value is extremely small, so mean petal length differs significantly between setosa and virginica.
+
+**Example B — automatic vs manual cars (`mpg`)**
+
+```{r ttest-mtcars}
+auto   <- mtcars$mpg[mtcars$am == 0]
+manual <- mtcars$mpg[mtcars$am == 1]
+
+res2 <- two_sample_t_test(auto, manual, alternative = "two.sided")
+res2
+```
+
+Interpretation: if p < 0.05, average mpg differs between automatic and manual cars in this sample.
+
+**Example C — equal-variance version**
+
+```{r ttest-equal}
+two_sample_t_test(auto, manual, var.equal = TRUE)
+```
+
+---
+
+## Quick check that both exercises work
+
+```{r check}
+stopifnot(is.numeric(summary_stats(iris$Sepal.Length)))
+stopifnot(is.list(two_sample_t_test(setosa, virginica)))
+cat("Both custom functions ran successfully.\n")
+```
